@@ -4,6 +4,6 @@
 
 Play: https://sharveen22.github.io/fun-times-puzzles/
 
-Stars are saved in the player's own browser. "Send my stars" makes a link with the scores inside it. Nothing is sent to a server.
+Stars are saved in the player's own browser. "Send my stars" emails the player's nickname and scores to the puzzle makers. Nothing is sent before that.
 
 Fonts: Bangers and Comic Neue, both under the SIL Open Font License.

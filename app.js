@@ -2,6 +2,7 @@
 const KEY='funtimes-testers',$app=document.getElementById('app'),HARD=['Too easy','Just right','Too hard'],STAR=['Boring','It’s OK','Good','Really fun','The best!'];
 let db={me:null,players:{}},live=null;
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.players)db=x}catch{}
+const SEND_URL='https://script.google.com/macros/s/AKfycbz-4-gQoiLD0G5V5A08ZXBQRlIlM2o2pgmY-p-HkSEIy0ybklD6_tfvIqmSzcuyLt8HUA/exec'; // the web app address of the email script. Empty means share a link instead.
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch{toast('This browser can’t save your stars. Try a normal window, not a private one.')}};
 const me=()=>db.players[db.me];
 const pid=n=>'p_'+n.trim().toLowerCase();
@@ -9,11 +10,18 @@ const blank=n=>({name:n.trim().slice(0,20),f:Array(30).fill(0),h:Array(30).fill(
 let tt;const toast=s=>{const t=document.getElementById('toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)};
 const starSvg=on=>`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8 L62 38 L94 40 L69 60 L78 92 L50 74 L22 92 L31 60 L6 40 L38 38Z" fill="${on?'#FFD800':'#fff'}" stroke="#111" stroke-width="6" stroke-linejoin="round"/></svg>`;
 const rated=p=>p.f.filter(Boolean).length;
-const link=()=>{const p=me();return location.origin+location.pathname+'#r='+p.f.map((f,i)=>`${f}${p.h[i]}${p.s[i]}`).join('')+'.'+encodeURIComponent(p.name)};
+const code=p=>p.f.map((f,i)=>`${f}${p.h[i]}${p.s[i]}`).join('');
+const link=()=>{const p=me();return location.origin+location.pathname+'#r='+code(p)+'.'+encodeURIComponent(p.name)};
 function readLink(s){const m=/^r=([0-9]{90})\.(.+)$/.exec(s);if(!m)return null;let n;try{n=decodeURIComponent(m[2]).trim().slice(0,20)}catch{return null}if(!n)return null;
   const a=m[1].match(/.../g).map(x=>[...x].map(Number));if(a.some(x=>x[0]>5||x[1]>3||x[2]>2))return null;const id=pid(n),p=db.players[id]||blank(n);
   a.forEach((x,i)=>{if(x[0])p.f[i]=x[0];if(x[1])p.h[i]=x[1];if(x[2])p.s[i]=x[2]});db.players[id]=p;save();return p}
-async function share(){const p=me(),n=rated(p);if(!n)return toast('Give a puzzle some stars first!');const text=`${p.name} gave stars to ${n} of the 30 Fun Times puzzles.`,url=link();
+let sending=false;
+async function email(p){
+  if(sending)return;sending=true;toast('Sending…');const stop=new AbortController(),t=setTimeout(()=>stop.abort(),25000);
+  try{const x=await fetch(SEND_URL,{method:'POST',body:JSON.stringify({name:p.name,r:code(p)}),signal:stop.signal});if(!(await x.json()).ok)throw 0;toast('Sent! Thanks for testing.')}
+  catch{toast('That didn’t send. Your stars are still saved here, so try again later.')}
+  finally{clearTimeout(t);sending=false}}
+async function share(){const p=me(),n=rated(p);if(!n)return toast('Give a puzzle some stars first!');if(SEND_URL)return email(p);const text=`${p.name} gave stars to ${n} of the 30 Fun Times puzzles.`,url=link();
   if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'Puzzle Testers',text,url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Copied! Now paste it in a message.')}catch{prompt('Copy this and send it:',text+' '+url)}}
 const logo=()=>{const cs=['#E3001B','#FF7900','#00873A','#0057B8','#6B2C91'];return h('h1',{class:'big logo','aria-label':'Puzzle Testers'},[...'PUZZLE TESTERS!'].map((c,i)=>c===' '?' ':h('span',{'aria-hidden':'true',style:{color:cs[i%5],transform:`rotate(${[-4,3,-2,2][i%4]}deg)`}},c)))};
@@ -24,7 +32,7 @@ function gate(next){
   const go=n=>{if(!n.trim())return toast('Type a name first.');const id=pid(n);db.players[id]=db.players[id]||blank(n);db.me=id;save();next?next():route()};
   paint(h('div',{class:'wrap',style:{maxWidth:'680px'}},h('div',{class:'top'},logo()),h('div',{class:'card'},
     h('div',{class:'row',style:{flexWrap:'nowrap',alignItems:'center',marginBottom:'14px'}},h('div',{html:ic('zara',64)+ic('jun',64),style:{flex:'none',display:'flex'}}),h('p',{style:{fontSize:'21px'}},'Hi! We’ve got 30 puzzles, and we need to know which ones are good. Can you play them and give them stars?')),
-    h('form',{on:{submit(e){e.preventDefault();go(i.value)}}},h('label',{for:'nm',class:'big',style:{fontSize:'30px',display:'block',marginBottom:'8px'}},'Who’s playing?'),h('div',{class:'row'},i,h('button',{class:'btn go',style:{minHeight:'54px'}},'Let’s go!')),h('p',{style:{marginTop:'10px'}},'Your first name or a nickname is fine. It stays on this phone or computer until you send your stars to someone.')),
+    h('form',{on:{submit(e){e.preventDefault();go(i.value)}}},h('label',{for:'nm',class:'big',style:{fontSize:'30px',display:'block',marginBottom:'8px'}},'Who’s playing?'),h('div',{class:'row'},i,h('button',{class:'btn go',style:{minHeight:'54px'}},'Let’s go!')),h('p',{style:{marginTop:'10px'}},SEND_URL?'A nickname is best. When you tap “Send my stars”, your nickname and scores get emailed to the puzzle makers.':'Your first name or a nickname is fine. It stays on this phone or computer until you send your stars to someone.')),
     others.length?h('div',{style:{marginTop:'20px'}},h('p',{style:{marginBottom:'8px'}},'Played here before? Tap your name.'),h('div',{class:'row'},others.map(([id,p])=>h('button',{class:'btn',onclick(){db.me=id;save();next?next():route()}},p.name)))):null)))}
 
 function home(){
